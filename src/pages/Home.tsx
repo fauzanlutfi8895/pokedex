@@ -5,6 +5,9 @@ import { PokemonCard } from "../components/PokemonCard";
 import { PokemonDetailSheet } from "../components/PokemonDetailSheet";
 import { SearchBar } from "../components/SearchBar";
 import { Loader } from "../components/Loader";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { getTypeColor } from "@/components/PokemonTypeBadge";
+import { usePokemonDetail } from "@/hooks/usePokemonDetail";
 
 const slideVariants: Variants = {
   hidden: { opacity: 1, y: "100%" }, // posisi awal (di bawah)
@@ -15,9 +18,17 @@ const slideVariants: Variants = {
 export default function Home() {
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const isMobile = useIsMobile();
+
+  //untuk hook detail pokemon
+  const { data: selectedPokemon } = usePokemonDetail(selected || undefined);
 
   //Untuk Tampilan Loading
   const [loading, setLoading] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+
+  //Untuk placeholder
+  const [hasInteracted, setHasInteracted] = useState(false);
 
   const handleStart = () => setLoading(true);
   const handleEnd = () => setLoading(false);
@@ -29,6 +40,8 @@ export default function Home() {
 
   const pokemons = data?.pages.flatMap(p => p.results) || [];
   const filtered = pokemons.filter(p => p.name.includes(query));
+
+  const bgColor = selectedPokemon?.types?.[0]?.type?.name ? getTypeColor(selectedPokemon.types[0].type.name) : "white";
 
   return (
     <div className="max-w-screen-xl mx-auto p-4 font-outfit">
@@ -42,7 +55,15 @@ export default function Home() {
         <div className="lg:col-span-2">
           <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-16">
             {filtered.map((p: any) => (
-              <PokemonCard key={p.name} url={p.url} name={p.name} onClick={() => setSelected(p.name)} />
+              <PokemonCard
+                key={p.name}
+                url={p.url}
+                name={p.name}
+                onClick={() => {
+                  setSelected(p.name);
+                  setHasInteracted(true);
+                }}
+              />
             ))}
           </div>
 
@@ -66,12 +87,35 @@ export default function Home() {
             </div>
           )}
           <AnimatePresence mode="wait">
-            {selected ? (
-              <motion.div key={selected} variants={slideVariants} initial="hidden" animate="enter" exit="exit" className="fixed h-full w-80 bg-white rounded-2xl shadow-inner px-4 flex flex-col items-center justify-center" onAnimationStart={handleStart} onAnimationComplete={handleEnd}>
+            {(selected || isClosing) && isMobile && (
+              // 🔹 Overlay background saat mobile
+              <motion.div key="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className={`fixed inset-0 ${bgColor} z-40`} />
+            )}
+          </AnimatePresence>
+          <AnimatePresence mode="wait">
+            {selected && !isClosing && (
+              <motion.div key={selected} variants={slideVariants} initial="hidden" animate="enter" exit="exit" className={`${isMobile ? "fixed inset-0 w-full h-full z-50 rounded-none top-36" : "fixed h-full w-80 rounded-2xl shadow-inner px-4 flex flex-col items-center justify-center"} bg-white`} onAnimationStart={handleStart} onAnimationComplete={handleEnd}>
+                {/* ❌ Tombol Close */}
+                {isMobile && (
+                  <button
+                    onClick={() => {
+                      setSelected(null);
+                      setIsClosing(false);
+                      // 300ms = sama seperti transition overlay
+                    }}
+                    className="absolute cursor-pointer top-3 right-3 bg-white/60 hover:bg-white/80 backdrop-blur-sm rounded-full z-50 p-2 shadow-md transition"
+                    aria-label="Close"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
                 <PokemonDetailSheet key={selected} name={selected} />
               </motion.div>
-            ) : (
-              <motion.div key="placeholder" variants={slideVariants} initial="hidden" animate="enter" exit="exit" className="fixed h-full w-80 bg-white rounded-2xl shadow-inner px-4 flex items-center justify-center text-gray-500 italic" onAnimationStart={handleStart} onAnimationComplete={handleEnd}>
+            )}
+            {!hasInteracted && !selected && !isClosing &&!isMobile && (
+              <motion.div key="placeholder" variants={slideVariants} initial="hidden" animate="enter" exit="exit" className={`${isMobile ? "fixed inset-0 w-full h-full z-50 rounded-none top-36" : "fixed h-full w-80 rounded-2xl shadow-inner px-4 "} flex flex-col items-center justify-center bg-white`} onAnimationStart={handleStart} onAnimationComplete={handleEnd}>
                 <div className="absolute left-15 top-0 -mt-20">
                   <img src="../../Pokeball.png" width={100} height={100} style={{ imageRendering: "pixelated" }} />
                 </div>
