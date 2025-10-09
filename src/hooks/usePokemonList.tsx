@@ -16,7 +16,7 @@ export const usePokemonList = () => {
       return parseInt(new URL(next).searchParams.get("offset") || "0");
     },
     staleTime: 1000 * 60 * 10, // Cache 10 menit
-    gcTime: 1000 * 60 * 60,
-    initialPageParam: 0, // Garbage collect 1 jam
+    gcTime: 1000 * 60 * 60, // Garbage collect 1 jam
+    initialPageParam: 0,
   });
 };
