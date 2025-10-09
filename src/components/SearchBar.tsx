@@ -10,7 +10,7 @@ export const SearchBar = ({ query, setQuery }: SearchBarProps) => (
       placeholder="Search Pokémon..."
       value={query}
       onChange={(e) => setQuery(e.target.value.toLowerCase())}
-      className="w-full px-4 py-2 rounded-xl border border-gray-300 focus:outline-none bg-white "
+      className="w-full px-4 py-4 rounded-xl border border-gray-300 focus:outline-none bg-white "
     />
   </div>
 );

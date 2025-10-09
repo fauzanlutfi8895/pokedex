@@ -22,9 +22,9 @@ export const PokemonCard = ({ name, url, onClick }: PokemonCardProps) => {
   }, [name, prefetch]);
 
   return (
-    <Card onMouseEnter={() => prefetch(name)} onClick={onClick} className="cursor-pointer hover:shadow-lg transition rounded-2xl p-4 flex flex-col items-center text-center relative overflow-visible">
+    <Card onMouseEnter={() => prefetch(name)} onClick={onClick} className="group cursor-pointer shadow-lg hover:border-gray-400 transition rounded-2xl p-4 flex flex-col items-center text-center relative overflow-visible">
       <div className="relative w-full flex justify-center">
-        <img src={imageUrl} alt={name} className="w-24 h-24 object-contain absolute -top-16 drop-shadow-md transition-transform duration-300 group-hover:scale-110" style={{ imageRendering: "pixelated" }} />
+        <img src={imageUrl} alt={name} className="w-24 h-24 object-contain absolute -top-16 drop-shadow-md transition-transform duration-100 group-hover:scale-110" style={{ imageRendering: "pixelated" }} />
       </div>
 
       <div className="pt-8">
@@ -35,7 +35,7 @@ export const PokemonCard = ({ name, url, onClick }: PokemonCardProps) => {
             <div className="h-5 w-10 bg-gray-200 dark:bg-gray-700 animate-pulse rounded-full" />
           </div>
         ) : (
-          <div className="flex gap-2 mt-2 flex-wrap justify-center">
+          <div className="flex gap-2 mt-3 flex-wrap justify-center">
             {pokemon.types.map((t: any) => (
               <PokemonTypeBadge key={t.type.name} type={t.type.name} />
             ))}

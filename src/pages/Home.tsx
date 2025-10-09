@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
-import { usePokemonList } from "../hooks/usePokemonList";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { usePokemonList, useAllPokemonNames } from "../hooks/usePokemonList";
 import { PokemonCard } from "../components/PokemonCard";
 import { PokemonDetailSheet } from "../components/PokemonDetailSheet";
 import { SearchBar } from "../components/SearchBar";
@@ -8,74 +9,169 @@ import { Loader } from "../components/Loader";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { getTypeColor } from "@/components/PokemonTypeBadge";
 import { usePokemonDetail } from "@/hooks/usePokemonDetail";
+import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
+
+interface PokemonListItem {
+  name: string;
+  url: string;
+}
+interface PokemonType {
+  type: { name: string };
+}
+interface PokemonDetail {
+  id: number;
+  name: string;
+  types: PokemonType[];
+}
 
 const slideVariants: Variants = {
-  hidden: { opacity: 1, y: "100%" }, // posisi awal (di bawah)
-  enter: { opacity: 1, y: 0, transition: { duration: 0.5 } }, // posisi final
+  hidden: { opacity: 1, y: "100%" },
+  enter: { opacity: 1, y: 0, transition: { duration: 0.5 } },
   exit: { opacity: 0, y: "100%", transition: { duration: 0.5 } },
 };
 
 export default function Home() {
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const isMobile = useIsMobile();
-
-  //untuk hook detail pokemon
-  const { data: selectedPokemon } = usePokemonDetail(selected || undefined);
-
-  //Untuk Tampilan Loading
   const [loading, setLoading] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
-
-  //Untuk placeholder
   const [hasInteracted, setHasInteracted] = useState(false);
 
-  const handleStart = () => setLoading(true);
-  const handleEnd = () => setLoading(false);
+  const isMobile = useIsMobile();
+  const isSearching = query.trim().length > 1;
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, status } = usePokemonList();
+  // 🔹 Fetch semua Pokémon (sekali saja di awal)
+  const { data: allPokemons, isLoading: isAllLoading } = useAllPokemonNames({ enabled: true });
 
-  if (status === "pending") return <Loader />;
+  // 🔹 Fetch infinite scroll (aktif hanya saat tidak search)
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, status } = usePokemonList({
+    enabled: !isSearching,
+  });
+
+  // 🔹 Fetch detail Pokémon yang dipilih
+  const { data: selectedPokemon } = usePokemonDetail(selected ?? undefined, {
+    enabled: !!selected,
+  });
+
+  // 🔹 Tentukan daftar Pokémon yang tampil
+  const filteredPokemons = isSearching ? (allPokemons ?? []).filter((p: PokemonListItem) => p.name.toLowerCase().includes(query.toLowerCase())) : data?.pages.flatMap(page => page.results) ?? [];
+
+  const bgColor = (selectedPokemon as PokemonDetail)?.types?.[0]?.type?.name ? getTypeColor((selectedPokemon as PokemonDetail).types[0].type.name) : "white";
+
+  const parentRef = useRef<HTMLDivElement>(null);
+  const [columnCount, setColumnCount] = useState(3); // default minimal 3
+
+  const CARD_WIDTH = 120;
+  const CARD_HEIGHT = 200;
+  const GRID_GAP = 20;
+  const MAX_COLUMNS = 3;
+
+  // Hitung columnCount berdasarkan lebar container
+  const calculateColumnCount = (width: number) => {
+    if (isMobile) return 2;
+    const cols = Math.floor((width + GRID_GAP) / (CARD_WIDTH + GRID_GAP));
+    return Math.max(1, Math.min(MAX_COLUMNS, cols));
+  };
+
+  // Update columnCount setelah mount dan saat resize
+  useEffect(() => {
+    const updateColumnCount = () => {
+      if (parentRef.current) {
+        const width = parentRef.current.offsetWidth;
+        setColumnCount(calculateColumnCount(width));
+      }
+    };
+
+    updateColumnCount(); // panggil saat mount
+    window.addEventListener("resize", updateColumnCount);
+    return () => window.removeEventListener("resize", updateColumnCount);
+  }, [isMobile]);
+
+  // Row count
+  const rowCount = Math.ceil(filteredPokemons.length / columnCount);
+
+  // Virtualizer rebuild saat rowCount berubah
+  const rowVirtualizer = useWindowVirtualizer({
+    count: rowCount,
+    estimateSize: () => CARD_HEIGHT + GRID_GAP,
+    overscan: 1,
+  });
+
+  useLockBodyScroll(isMobile && !!selected);
+
+  // 🔸 Infinite scroll (aktif hanya saat tidak search)
+  useEffect(() => {
+    if (isSearching) return;
+    const handleScroll = () => {
+      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 100 && hasNextPage && !isFetchingNextPage) {
+        fetchNextPage();
+      }
+    };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [isSearching, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  // 🔹 Pastikan allPokemons dimuat sebelum render pertama
+  useLayoutEffect(() => {
+    if (!allPokemons && !isAllLoading) {
+      console.log("Fetching all Pokémon on mount...");
+    }
+  }, [allPokemons, isAllLoading]);
+
+  if (isAllLoading || status === "pending") return <Loader />;
   if (status === "error") return <div>Error loading Pokémon.</div>;
-
-  const pokemons = data?.pages.flatMap(p => p.results) || [];
-  const filtered = pokemons.filter(p => p.name.includes(query));
-
-  const bgColor = selectedPokemon?.types?.[0]?.type?.name ? getTypeColor(selectedPokemon.types[0].type.name) : "white";
 
   return (
     <div className="max-w-screen-xl mx-auto p-4 font-outfit">
-      <div className="max-w-screen-sm justify-start">
+      {/* 🔍 Search Bar */}
+      <div className="max-w-screen-sm mb-6">
         <SearchBar query={query} setQuery={setQuery} />
       </div>
 
-      {/* 🔹 Layout utama: 2 kolom (2/3 list + 1/3 detail) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-20">
-        {/* 🔸 Kiri: List Pokémon (2 kolom = 2/3 lebar) */}
-        <div className="lg:col-span-2">
-          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-16">
-            {filtered.map((p: any) => (
-              <PokemonCard
-                key={p.name}
-                url={p.url}
-                name={p.name}
-                onClick={() => {
-                  setSelected(p.name);
-                  setHasInteracted(true);
-                }}
-              />
-            ))}
+      {/* 🔹 Main Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pt-20">
+        {/* 🔸 List Pokémon */}
+        <div ref={parentRef} className="lg:col-span-2">
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              position: "relative",
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map(virtualRow => {
+              const startIndex = virtualRow.index * columnCount;
+              const rowItems = filteredPokemons.slice(startIndex, startIndex + columnCount);
+              return (
+                <div
+                  key={virtualRow.key}
+                  style={{
+                    transform: `translateY(${virtualRow.start}px)`,
+                    position: "absolute",
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+                    gap: GRID_GAP,
+                    width: "100%",
+                  }}
+                >
+                  {rowItems.map((p: any) => (
+                    <PokemonCard
+                      key={p.name}
+                      url={p.url}
+                      name={p.name}
+                      onClick={() => {
+                        setSelected(p.name);
+                        setHasInteracted(true);
+                      }}
+                    />
+                  ))}
+                </div>
+              );
+            })}
           </div>
-
-          {hasNextPage && (
-            <button onClick={() => fetchNextPage()} disabled={isFetchingNextPage} className="mx-auto mt-6 block bg-blue-600 text-white px-6 py-2 rounded-xl hover:bg-blue-700">
-              {isFetchingNextPage ? "Loading..." : "Load More"}
-            </button>
-          )}
         </div>
 
-        {/* 🔸 Kanan: Panel Detail */}
-        <div className="relative ">
+        {/* 🔸 Detail Panel */}
+        <div className="relative">
           {/* 🔹 Spinner di belakang panel, efek urutan membuat fixed seolah bergantung relative */}
           {loading && (
             <div className="hidden lg:block lg:fixed lg:top-1/2 lg:translate-x-[15vh]">
@@ -86,22 +182,18 @@ export default function Home() {
               </div>
             </div>
           )}
-          <AnimatePresence mode="wait">
-            {(selected || isClosing) && isMobile && (
-              // 🔹 Overlay background saat mobile
-              <motion.div key="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className={`fixed inset-0 ${bgColor} z-40`} />
-            )}
-          </AnimatePresence>
+          {/* Overlay mobile */}
+          <AnimatePresence mode="wait">{(selected || isClosing) && isMobile && <motion.div key="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className={`fixed inset-0 ${bgColor} z-40`} />}</AnimatePresence>
+
+          {/* Detail panel */}
           <AnimatePresence mode="wait">
             {selected && !isClosing && (
-              <motion.div key={selected} variants={slideVariants} initial="hidden" animate="enter" exit="exit" className={`${isMobile ? "fixed inset-0 w-full h-full z-50 rounded-none top-36" : "fixed h-full w-80 rounded-2xl shadow-inner px-4 flex flex-col items-center justify-center"} bg-white`} onAnimationStart={handleStart} onAnimationComplete={handleEnd}>
-                {/* ❌ Tombol Close */}
+              <motion.div key={selected} variants={slideVariants} initial="hidden" animate="enter" exit="exit" className={`${isMobile ? "fixed inset-0 w-full h-full z-50 rounded-none top-36" : "fixed h-full w-80 rounded-2xl shadow-inner px-4 flex flex-col items-center justify-center"} bg-white`} onAnimationStart={() => setLoading(true)} onAnimationComplete={() => setLoading(false)}>
                 {isMobile && (
                   <button
                     onClick={() => {
                       setSelected(null);
                       setIsClosing(false);
-                      // 300ms = sama seperti transition overlay
                     }}
                     className="absolute cursor-pointer top-3 right-3 bg-white/60 hover:bg-white/80 backdrop-blur-sm rounded-full z-50 p-2 shadow-md transition"
                     aria-label="Close"
@@ -114,9 +206,11 @@ export default function Home() {
                 <PokemonDetailSheet key={selected} name={selected} />
               </motion.div>
             )}
-            {!hasInteracted && !selected && !isClosing &&!isMobile && (
-              <motion.div key="placeholder" variants={slideVariants} initial="hidden" animate="enter" exit="exit" className={`${isMobile ? "fixed inset-0 w-full h-full z-50 rounded-none top-36" : "fixed h-full w-80 rounded-2xl shadow-inner px-4 "} flex flex-col items-center justify-center bg-white`} onAnimationStart={handleStart} onAnimationComplete={handleEnd}>
-                <div className="absolute left-15 top-0 -mt-20">
+
+            {/* Placeholder */}
+            {!hasInteracted && !selected && !isClosing && !isMobile && (
+              <motion.div key="placeholder" variants={slideVariants} initial="hidden" animate="enter" exit="exit" className="fixed h-full w-80 rounded-2xl shadow-inner px-4 flex flex-col items-center justify-center bg-white">
+                <div className="absolute top-10">
                   <img src="../../Pokeball.png" width={100} height={100} style={{ imageRendering: "pixelated" }} />
                 </div>
                 Select a Pokémon to view details

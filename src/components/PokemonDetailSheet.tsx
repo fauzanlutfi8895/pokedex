@@ -50,17 +50,28 @@ export const PokemonDetailSheet = ({ name }: PokemonDetailSheetProps) => {
   // Hitung total base stats
   const totalStats = pokemon.stats?.reduce((sum: number, s: any) => sum + s.base_stat, 0);
 
+  //Untuk gambar gif atau official
+  const animatedSprite = pokemon.sprites?.versions?.["generation-v"]?.["black-white"]?.animated?.front_default;
+  const officialArt = pokemon.sprites?.other?.["official-artwork"]?.front_default;
+  const defaultSprite = pokemon.sprites?.front_default;
+
+  // Pilih gambar
+  const imageSrc = animatedSprite || officialArt || defaultSprite;
+
+  // Tentukan scale
+  const scale = animatedSprite ? 2 : 1;
+
   return (
     <div className="relative w-full h-full flex flex-col items-center text-center">
       {/* 🔹 Sprite utama */}
       <div className="flex items-end justify-center w-40 h-40 overflow-visible -mt-32">
         <img
-          src={pokemon.sprites?.versions?.["generation-v"]?.["black-white"]?.animated?.front_default || pokemon.sprites?.other?.["official-artwork"]?.front_default || pokemon.sprites?.front_default}
+          src={imageSrc}
           alt={pokemon.name}
           style={{
             imageRendering: "pixelated",
             transformOrigin: "bottom center",
-            scale: "2",
+            scale
           }}
         />
       </div>

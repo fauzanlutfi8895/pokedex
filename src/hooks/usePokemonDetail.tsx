@@ -1,10 +1,32 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 
-export const usePokemonDetail = (name?: string) => {
+interface PokemonDetail {
+  id: number;
+  name: string;
+  species: {
+    name: string;
+    url: string;
+  };
+  sprites: any;
+  stats: {
+    base_stat: number;
+    stat: {
+      name: string;
+    };
+  }[];
+  types: [];
+  height: number;
+  weight: number;
+  abilities: [];
+
+  // tambahkan properti lain jika dibutuhkan
+}
+
+export const usePokemonDetail = (name?: string, options?: any) => {
   const queryClient = useQueryClient();
 
-  const fetchDetail = async (name: string) => {
+  const fetchDetail = async (name: string): Promise<PokemonDetail> => {
     const response = await axios.get(`https://pokeapi.co/api/v2/pokemon/${name}`);
     return response.data;
   };
@@ -17,10 +39,11 @@ export const usePokemonDetail = (name?: string) => {
     });
   };
 
-  const query = useQuery({
+  const query = useQuery<PokemonDetail>({
     queryKey: ["pokemon", name],
     queryFn: () => fetchDetail(name!),
     enabled: !!name,
+    ...options, // ✅ biarkan opsi tambahan dari luar (misalnya enabled)
     staleTime: 1000 * 60 * 10,
   });
 
