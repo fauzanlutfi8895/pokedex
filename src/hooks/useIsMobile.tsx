@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 
 export function useIsMobile(breakpoint = 1024) {
-  const [isMobile, setIsMobile] = useState(false);
+  // Deteksi awal langsung menggunakan window.innerWidth (kalau sudah tersedia)
+  const getInitialValue = () => {
+    if (typeof window === "undefined") return false; // SSR safety
+    return window.innerWidth < breakpoint;
+  };
+
+  const [isMobile, setIsMobile] = useState(getInitialValue);
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < breakpoint);
-    check();
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
   }, [breakpoint]);

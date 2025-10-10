@@ -38,7 +38,7 @@ export default function Home() {
   const [hasInteracted, setHasInteracted] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(640);
   const isSearching = query.trim().length > 1;
 
   // 🔹 Fetch semua Pokémon (sekali saja di awal)
@@ -60,7 +60,7 @@ export default function Home() {
   const bgColor = (selectedPokemon as PokemonDetail)?.types?.[0]?.type?.name ? getTypeColor((selectedPokemon as PokemonDetail).types[0].type.name) : "white";
 
   const parentRef = useRef<HTMLDivElement>(null);
-  const [columnCount, setColumnCount] = useState(3); // default minimal 3
+  const [columnCount, setColumnCount] = useState(isMobile ? 2 : 3); // default minimal 3
 
   const CARD_WIDTH = 120;
   const CARD_HEIGHT = 200;
@@ -232,8 +232,8 @@ export default function Home() {
             {/* Placeholder */}
             {!hasInteracted && !selected && !isClosing && !isMobile && (
               <motion.div key="placeholder" variants={slideVariants} initial="hidden" animate="enter" exit="exit" className="fixed h-full w-80 rounded-2xl shadow-inner px-4 flex flex-col items-center justify-center bg-white">
-                <div className="absolute top-10">
-                  <img src="../../Pokeball.png" width={100} height={100} style={{ imageRendering: "pixelated" }} />
+                <div className="absolute -top-24">
+                  <img src="../../Pokeball.png" width={125} alt="Bola pokemon" height={192} style={{ imageRendering: "pixelated" , scale: 0.7}} />
                 </div>
                 Select a Pokémon to view details
               </motion.div>
