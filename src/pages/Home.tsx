@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { usePokemonList, useAllPokemonNames } from "../hooks/usePokemonList";
@@ -36,6 +36,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
 
   const isMobile = useIsMobile();
   const isSearching = query.trim().length > 1;
@@ -111,18 +112,39 @@ export default function Home() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [isSearching, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  // 🔹 Pastikan allPokemons dimuat sebelum render pertama
-  useLayoutEffect(() => {
-    if (!allPokemons && !isAllLoading) {
-      console.log("Fetching all Pokémon on mount...");
+  useEffect(() => {
+    if (allPokemons && !isAllLoading) {
+      setTimeout(() => setIsInitialLoading(false), 300); // beri sedikit delay untuk smoothness
     }
   }, [allPokemons, isAllLoading]);
+
+  useEffect(() => {
+    const loader = document.getElementById("initial-loading");
+    if (!loader) return;
+
+    loader.animate([{ transform: "translateY(0%)" }, { transform: "translateY(-100%)", opacity: 0 }], { duration: 500, easing: "ease-in-out" });
+
+    setTimeout(() => loader.remove(), 500);
+  }, []);
 
   if (isAllLoading || status === "pending") return <Loader />;
   if (status === "error") return <div>Error loading Pokémon.</div>;
 
   return (
     <div className="max-w-screen-xl mx-auto p-4 font-outfit">
+      {/* Loading Screen Awal */}
+      <AnimatePresence>
+        {isInitialLoading && (
+          <motion.div key="initial-loading" initial={{ opacity: 1, y: 0 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: "-100%", transition: { duration: 0.5, ease: "easeInOut" } }} className="fixed inset-0 bg-white z-[9999] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-full border-[6px] border-red-500 border-t-white border-b-white relative animate-spin">
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="w-5 h-5 bg-white rounded-full border border-gray-700" />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* 🔍 Search Bar */}
       <div className="max-w-screen-sm mb-6">
         <SearchBar query={query} setQuery={setQuery} />
