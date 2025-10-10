@@ -222,7 +222,7 @@ export default function Home() {
             </div>
           )}
           {/* Overlay mobile */}
-          <AnimatePresence mode="wait">{(selected || isClosing) && isMobile && <motion.div key="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className={`fixed inset-0 ${bgColor} z-40`} />}</AnimatePresence>
+          <AnimatePresence mode="wait">{(selected || isClosing) && isMobile && <motion.div key="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`fixed inset-0 ${bgColor} z-40`} />}</AnimatePresence>
 
           {/* Detail panel */}
           <AnimatePresence mode="wait">
