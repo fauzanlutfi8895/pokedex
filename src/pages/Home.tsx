@@ -26,8 +26,24 @@ interface PokemonDetail {
 
 const slideVariants: Variants = {
   hidden: { opacity: 1, y: "100%" },
-  enter: { opacity: 1, y: 0, transition: { duration: 0.5 } },
-  exit: { opacity: 0, y: "100%", transition: { duration: 0.5 } },
+  enter: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: "spring",
+      damping: 25,
+      stiffness: 300,
+    },
+  },
+  exit: {
+    opacity: 0,
+    y: "100%",
+    transition: {
+      type: "spring",
+      damping: 20,
+      stiffness: 200,
+    },
+  },
 };
 
 export default function Home() {
@@ -234,7 +250,7 @@ export default function Home() {
             {!hasInteracted && !selected && !isClosing && !isMobile && (
               <motion.div key="placeholder" variants={slideVariants} initial="hidden" animate="enter" exit="exit" className="fixed h-full w-80 rounded-2xl shadow-inner px-4 flex flex-col items-center justify-center bg-white">
                 <div className="absolute -top-24">
-                  <img src="../../Pokeball.png" width={125} alt="Bola pokemon" height={192} style={{ imageRendering: "pixelated" , scale: 0.7}} />
+                  <img src="../../Pokeball.png" width={125} alt="Bola pokemon" height={192} style={{ imageRendering: "pixelated", scale: 0.7 }} />
                 </div>
                 Select a Pokémon to view details
               </motion.div>
