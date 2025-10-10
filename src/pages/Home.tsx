@@ -38,7 +38,8 @@ export default function Home() {
   const [hasInteracted, setHasInteracted] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
-  const isMobile = useIsMobile(640);
+  const isMobile = useIsMobile();
+  const isMobileCard = useIsMobile(640);
   const isSearching = query.trim().length > 1;
 
   // 🔹 Fetch semua Pokémon (sekali saja di awal)
@@ -60,7 +61,7 @@ export default function Home() {
   const bgColor = (selectedPokemon as PokemonDetail)?.types?.[0]?.type?.name ? getTypeColor((selectedPokemon as PokemonDetail).types[0].type.name) : "white";
 
   const parentRef = useRef<HTMLDivElement>(null);
-  const [columnCount, setColumnCount] = useState(isMobile ? 2 : 3); // default minimal 3
+  const [columnCount, setColumnCount] = useState(isMobileCard ? 2 : 3); // default minimal 3
 
   const CARD_WIDTH = 120;
   const CARD_HEIGHT = 200;
@@ -69,7 +70,7 @@ export default function Home() {
 
   // Hitung columnCount berdasarkan lebar container
   const calculateColumnCount = (width: number) => {
-    if (isMobile) return 2;
+    if (isMobileCard) return 2;
     const cols = Math.floor((width + GRID_GAP) / (CARD_WIDTH + GRID_GAP));
     return Math.max(1, Math.min(MAX_COLUMNS, cols));
   };
@@ -86,7 +87,7 @@ export default function Home() {
     updateColumnCount(); // panggil saat mount
     window.addEventListener("resize", updateColumnCount);
     return () => window.removeEventListener("resize", updateColumnCount);
-  }, [isMobile]);
+  }, [isMobile, isMobileCard]);
 
   // Row count
   const rowCount = Math.ceil(filteredPokemons.length / columnCount);
